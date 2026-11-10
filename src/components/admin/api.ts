@@ -20,6 +20,12 @@ export async function loadLeads() {
   return res.json();
 }
 
+export async function loadSpamLeads() {
+  const res = await fetch("/api/admin/leads?kind=spam");
+  if (!res.ok) return [];
+  return res.json();
+}
+
 export async function uploadImage(
   file: File,
   name: string,

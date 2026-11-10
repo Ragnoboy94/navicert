@@ -36,6 +36,7 @@ yarn-error.log*
 
 # заявки с форм (персональные данные)
 /data/leads.json
+/data/leads-spam.json
 /data/chat-threads.json
 /data/vapid-keys.json
 /data/push-subscriptions.json

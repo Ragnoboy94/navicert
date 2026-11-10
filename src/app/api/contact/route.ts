@@ -14,6 +14,7 @@ import {
   validateLeadName,
 } from "@/lib/phone";
 import { checkRateLimit } from "@/lib/rateLimit";
+import { appendSpamLead } from "@/lib/spam-leads";
 import type { Lead } from "@/lib/types";
 
 const leadsPath = path.join(process.cwd(), "data", "leads.json");
@@ -41,11 +42,29 @@ export async function POST(request: Request) {
       formOpenedAt,
     } = body;
 
+    const clientIp = getClientIp(request);
+
     if (isHoneypotTriggered(company)) {
+      try {
+        appendSpamLead({
+          id: crypto.randomUUID(),
+          name: name ? String(name).trim().slice(0, 200) : undefined,
+          phone: phone ? String(phone).trim().slice(0, 64) : undefined,
+          email: email ? String(email).trim().slice(0, 200) : undefined,
+          message: message ? String(message).trim().slice(0, 2000) : undefined,
+          service: service ? String(service).trim().slice(0, 200) : undefined,
+          source: source ? String(source).trim().slice(0, 64) : undefined,
+          company: String(company).trim().slice(0, 500),
+          reason: "honeypot",
+          createdAt: new Date().toISOString(),
+          clientIp: clientIp === "unknown" ? undefined : clientIp,
+        });
+      } catch {
+        /* spam log best-effort */
+      }
       return fakeSuccess();
     }
 
-    const clientIp = getClientIp(request);
     if (
       !checkRateLimit(
         `contact:${clientIp}`,

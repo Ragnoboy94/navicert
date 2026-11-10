@@ -21,6 +21,7 @@ import {
   Newspaper,
   ListChecks,
   MessageCircle,
+  ShieldAlert,
 } from "lucide-react";
 import { SiteSettingsForm } from "@/components/admin/SiteSettingsForm";
 import { ReviewsEditor } from "@/components/admin/ReviewsEditor";
@@ -31,6 +32,7 @@ import { CategoriesEditor } from "@/components/admin/CategoriesEditor";
 import { ArticlesEditor } from "@/components/admin/ArticlesEditor";
 import { QuizEditor } from "@/components/admin/QuizEditor";
 import { LeadsPanel } from "@/components/admin/LeadsPanel";
+import { SpamLeadsPanel } from "@/components/admin/SpamLeadsPanel";
 import { MailingsPanel } from "@/components/admin/MailingsPanel";
 import { ChatPanel } from "@/components/admin/ChatPanel";
 import {
@@ -52,6 +54,7 @@ type AdminSection =
   | "categories"
   | "articles"
   | "leads"
+  | "spam"
   | "chat"
   | "mailings"
   | "dev";
@@ -121,6 +124,12 @@ const nav: {
     label: "Заявки",
     icon: Inbox,
     description: "Обращения с формы",
+  },
+  {
+    id: "spam",
+    label: "Спам",
+    icon: ShieldAlert,
+    description: "Подозрительные заявки",
   },
   {
     id: "chat",
@@ -489,6 +498,7 @@ function AdminShell({
           {section === "categories" && <CategoriesEditor />}
           {section === "articles" && <ArticlesEditor />}
           {section === "leads" && <LeadsPanel />}
+          {section === "spam" && <SpamLeadsPanel />}
           {section === "chat" && <ChatPanel />}
           {section === "mailings" && <MailingsPanel />}
           {section === "dev" && <DevJsonEditor files={files} />}

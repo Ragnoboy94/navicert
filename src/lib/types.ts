@@ -199,3 +199,19 @@ export interface Lead {
   createdAt: string;
   clientTimezone?: string;
 }
+
+/** Отловленные honeypot-заявки (боты заполнили скрытое «Компания»). */
+export interface SpamLead {
+  id: string;
+  name?: string;
+  phone?: string;
+  email?: string;
+  message?: string;
+  service?: string;
+  source?: string;
+  /** Значение honeypot-поля */
+  company: string;
+  reason: "honeypot";
+  createdAt: string;
+  clientIp?: string;
+}
