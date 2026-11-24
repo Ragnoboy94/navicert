@@ -8,7 +8,7 @@ import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import React from "react";
 
-import { contentFiles, getArticles, getLatestArticle, getPublishedArticles } from "../src/lib/content";
+import { contentFiles, getLatestArticle, getPublishedArticles } from "../src/lib/content";
 import { buildArticleSeo } from "../src/lib/seo-content";
 import { ArticleBodyContent } from "../src/components/ArticleBodyContent";
 import { htmlToPlainText, articleBodyToEditorHtml, isLegacyArticleMarkdown, normalizeArticleHtml, sanitizeArticleHtml } from "../src/lib/article-body";

@@ -4,25 +4,22 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ExternalLink, Plus, Trash2, Wand2 } from "lucide-react";
 import type { Category } from "@/lib/types";
-import { MarkdownContent } from "@/lib/markdown";
-import { buildCategorySeo, uniqueSlug } from "@/lib/seo-content";
+import {
+  contentDraftStatusHint,
+  draftFlagsBySlug,
+  isContentPublished,
+} from "@/lib/content-publish";
+import {
+  buildCategorySeo,
+  normalizeSlugInput,
+  sanitizeSlugTyping,
+  uniqueSlug,
+} from "@/lib/seo-content";
 import { loadContent, saveContent } from "./api";
+import { ArticleRichEditor } from "./ArticleRichEditor";
+import { ContentFaqEditor } from "./ContentFaqEditor";
 import { ImageUpload } from "./ImageUpload";
 import { AdminCard, Field, TextInput, TextArea, SaveButton, useSaveStatus } from "./ui";
-
-const FORMAT_HELP = `Пример оформления:
-
-## Сертификат соответствия оформляется на:
-
-- **Детскую мебель:** кровати, матрасы, шкафы
-- **Офисную мебель:** столы, стулья, шкафы
-
-## Необходимые документы
-
-- Декларация соответствия ЕАЭС — от 15 000 ₽
-- Сертификат пожарной безопасности — от 12 000 ₽
-
-Пустая строка между абзацами. Жирный: **текст**. Заголовок: ## Название`;
 
 function emptyCategory(slug: string, title: string): Category {
   const description = "";
@@ -32,8 +29,21 @@ function emptyCategory(slug: string, title: string): Category {
     description,
     body: "",
     documents: ["Декларация соответствия ЕАЭС"],
+    faq: [],
+    draft: true,
     seo: buildCategorySeo(title, description),
   };
+}
+
+function categoryTabLabel(category: Category): string {
+  const name = category.title || "Без названия";
+  return isContentPublished(category) ? name : `черновик · ${name}`;
+}
+
+function saveButtonLabel(category: Category): string {
+  return isContentPublished(category)
+    ? "Сохранить и обновить на сайте"
+    : "Сохранить черновик";
 }
 
 function migrateRecordKey(
@@ -52,6 +62,7 @@ export function CategoriesEditor() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const [seoManual, setSeoManual] = useState<Record<string, boolean>>({});
+  const [savedDraft, setSavedDraft] = useState<Record<string, boolean>>({});
   const seoManualRef = useRef(seoManual);
   seoManualRef.current = seoManual;
   const { status, run } = useSaveStatus();
@@ -59,6 +70,7 @@ export function CategoriesEditor() {
   useEffect(() => {
     loadContent<Category[]>("categories.json").then((data) => {
       setCategories(data);
+      setSavedDraft(draftFlagsBySlug(data));
       if (data.length > 0) setOpenIndex(0);
     });
   }, []);
@@ -70,30 +82,46 @@ export function CategoriesEditor() {
   }
 
   function updateTitle(index: number, title: string) {
-    let seoMigrate: { from: string; to: string } | null = null;
-
     setCategories((prev) => {
       const cat = prev[index];
-      const otherSlugs = prev.filter((_, i) => i !== index).map((c) => c.slug);
-      const newSlug = uniqueSlug(title, otherSlugs);
-
-      if (newSlug !== cat.slug && seoManualRef.current[cat.slug]) {
-        seoMigrate = { from: cat.slug, to: newSlug };
-      }
-
-      const patch: Partial<Category> = { title, slug: newSlug };
+      const patch: Partial<Category> = { title };
       if (!seoManualRef.current[cat.slug]) {
         patch.seo = buildCategorySeo(title, cat.description);
       }
-
       return prev.map((c, i) => (i === index ? { ...c, ...patch } : c));
     });
+  }
 
-    if (seoMigrate) {
-      setSeoManual((m) =>
-        migrateRecordKey(m, seoMigrate!.from, seoMigrate!.to)
-      );
-    }
+  function commitSlug(index: number, nextSlug: string) {
+    let from = "";
+    setCategories((prev) => {
+      from = prev[index].slug;
+      if (from === nextSlug) return prev;
+      return prev.map((c, i) => (i === index ? { ...c, slug: nextSlug } : c));
+    });
+    if (!from || from === nextSlug) return;
+    setSeoManual((m) => migrateRecordKey(m, from, nextSlug));
+    setSavedDraft((m) => migrateRecordKey(m, from, nextSlug));
+  }
+
+  function updateSlug(index: number, raw: string) {
+    commitSlug(index, sanitizeSlugTyping(raw));
+  }
+
+  function finishSlug(index: number) {
+    const cat = categories[index];
+    if (!cat) return;
+    commitSlug(index, normalizeSlugInput(cat.slug, "kategoriya"));
+  }
+
+  function slugFromTitle(index: number) {
+    const cat = categories[index];
+    if (!cat) return;
+    const otherSlugs = categories.filter((_, i) => i !== index).map((c) => c.slug);
+    commitSlug(
+      index,
+      uniqueSlug(cat.title || "kategoriya", otherSlugs, "kategoriya")
+    );
   }
 
   function updateDescription(index: number, description: string) {
@@ -172,9 +200,10 @@ export function CategoriesEditor() {
 
   function removeCategory(index: number) {
     const cat = categories[index];
+    const label = isContentPublished(cat) ? "категорию" : "черновик";
     if (
       !confirm(
-        `Удалить категорию «${cat.title}»? Страница /produkciya/${cat.slug} перестанет работать.`
+        `Удалить ${label} «${cat.title}»? Страница /produkciya/${cat.slug} перестанет работать.`
       )
     ) {
       return;
@@ -192,19 +221,32 @@ export function CategoriesEditor() {
       delete copy[cat.slug];
       return copy;
     });
+    setSavedDraft((m) => {
+      const copy = { ...m };
+      delete copy[cat.slug];
+      return copy;
+    });
   }
 
   async function save() {
-    const slugs = categories.map((c) => c.slug);
-    if (slugs.length !== new Set(slugs).size) {
-      alert("Есть повторяющиеся адреса. Проверьте названия категорий.");
-      return;
-    }
     if (categories.some((c) => !c.title.trim())) {
       alert("У каждой категории должно быть название.");
       return;
     }
-    await run(() => saveContent("categories.json", categories));
+    const normalized = categories.map((c) => ({
+      ...c,
+      slug: normalizeSlugInput(c.slug, "kategoriya"),
+    }));
+    const slugs = normalized.map((c) => c.slug);
+    if (slugs.length !== new Set(slugs).size) {
+      alert("Есть повторяющиеся адреса. Проверьте адреса страниц.");
+      return;
+    }
+    await run(async () => {
+      await saveContent("categories.json", normalized);
+      setCategories(normalized);
+      setSavedDraft(draftFlagsBySlug(normalized));
+    });
   }
 
   if (categories.length === 0 && status === "idle") {
@@ -217,8 +259,8 @@ export function CategoriesEditor() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted">
-          Каждая категория — отдельная страница. Адрес и SEO формируются из названия
-          (SEO можно править вручную).
+          Новые категории — черновики. Снимите «Черновик» и сохраните, чтобы
+          опубликовать. SEO можно править вручную.
         </p>
         <button type="button" onClick={addCategory} className="btn-primary gap-2 px-4 py-2 text-sm">
           <Plus className="h-4 w-4" />
@@ -238,26 +280,35 @@ export function CategoriesEditor() {
                 : "border border-border bg-white text-muted hover:border-primary/30"
             }`}
           >
-            {item.title || "Без названия"}
+            {categoryTabLabel(item)}
           </button>
         ))}
       </div>
 
-      {cat && openIndex !== null && (
+      {cat && openIndex !== null && (() => {
+        const savedAsDraft = savedDraft[cat.slug] ?? true;
+        const livePublished = savedAsDraft === false;
+        const publishHint = contentDraftStatusHint(
+          Boolean(cat.draft),
+          savedAsDraft
+        );
+        return (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-bold text-primary-dark">
               {cat.title || "Новая категория"}
             </h2>
             <div className="flex flex-wrap items-center gap-3">
-              <Link
-                href={`/produkciya/${cat.slug}`}
-                target="_blank"
-                className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
-              >
-                Открыть на сайте
-                <ExternalLink className="h-3.5 w-3.5" />
-              </Link>
+              {livePublished && (
+                <Link
+                  href={`/produkciya/${cat.slug}`}
+                  target="_blank"
+                  className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+                >
+                  Открыть на сайте
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={() => removeCategory(openIndex)}
@@ -271,6 +322,20 @@ export function CategoriesEditor() {
 
           <AdminCard>
             <div className="grid gap-4">
+              <p className={`rounded-xl border px-4 py-3 text-sm leading-relaxed ${publishHint.tone}`}>
+                {publishHint.text}
+              </p>
+              <label className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-xl border border-border bg-background px-4 py-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={Boolean(cat.draft)}
+                  onChange={(e) =>
+                    update(openIndex, { draft: e.target.checked })
+                  }
+                  className="h-4 w-4 shrink-0 rounded border-border text-primary"
+                />
+                <span>Черновик</span>
+              </label>
               <Field label="Название категории">
                 <TextInput
                   value={cat.title}
@@ -279,12 +344,30 @@ export function CategoriesEditor() {
               </Field>
               <Field
                 label="Адрес страницы"
-                hint="Формируется автоматически из названия (латиница)"
+                hint="Задаётся отдельно от названия. Только латиница, цифры и дефис."
               >
-                <p className="rounded-xl border border-border bg-muted/20 px-4 py-3 text-sm text-muted">
-                  navicert.pro/produkciya/
-                  <span className="font-medium text-foreground">{cat.slug}</span>
-                </p>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <div className="flex min-w-0 flex-1 items-center overflow-hidden rounded-xl border border-border bg-background">
+                    <span className="shrink-0 border-r border-border bg-muted/20 px-3 py-3 text-sm text-muted">
+                      /produkciya/
+                    </span>
+                    <TextInput
+                      value={cat.slug}
+                      onChange={(e) => updateSlug(openIndex, e.target.value)}
+                      onBlur={() => finishSlug(openIndex)}
+                      className="rounded-none border-0"
+                      placeholder="adres-stranicy"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => slugFromTitle(openIndex)}
+                    className="btn-ghost gap-2 px-3 py-2 text-sm whitespace-nowrap"
+                  >
+                    <Wand2 className="h-4 w-4" />
+                    Из названия
+                  </button>
+                </div>
               </Field>
               <Field
                 label="Короткое описание"
@@ -307,31 +390,21 @@ export function CategoriesEditor() {
                   folder="uploads"
                 />
               </Field>
-              <Field
-                label="Основной текст страницы"
-                hint="Заголовки ##, списки -, жирный **текст**"
-              >
-                <TextArea
+              <div>
+                <span className="mb-1.5 block text-sm font-medium text-foreground">
+                  Основной текст страницы
+                </span>
+                <p className="mb-2 text-xs text-muted">
+                  Как в статьях: заголовки, списки, ссылки и фото.
+                </p>
+                <ArticleRichEditor
+                  key={cat.slug}
                   value={cat.body || ""}
-                  onChange={(e) => update(openIndex, { body: e.target.value })}
-                  className="min-h-[280px] font-mono text-sm"
-                  placeholder={FORMAT_HELP}
+                  onChange={(body) => update(openIndex, { body })}
+                  slug={cat.slug}
+                  folder="uploads"
                 />
-              </Field>
-              <details className="rounded-xl border border-border bg-background/50 p-4">
-                <summary className="cursor-pointer text-sm font-medium text-primary">
-                  Подсказка по форматированию
-                </summary>
-                <pre className="mt-3 whitespace-pre-wrap text-xs text-muted">{FORMAT_HELP}</pre>
-              </details>
-              {(cat.body || "").trim() && (
-                <div>
-                  <p className="mb-2 text-sm font-medium">Предпросмотр</p>
-                  <div className="rounded-xl border border-border bg-background p-4 sm:p-6">
-                    <MarkdownContent text={cat.body || ""} />
-                  </div>
-                </div>
-              )}
+              </div>
             </div>
           </AdminCard>
 
@@ -402,10 +475,20 @@ export function CategoriesEditor() {
               </button>
             </div>
           </AdminCard>
-        </div>
-      )}
 
-      <SaveButton onClick={save} status={status} />
+          <ContentFaqEditor
+            items={cat.faq || []}
+            onChange={(faq) => update(openIndex, { faq })}
+          />
+
+          <SaveButton
+            onClick={save}
+            status={status}
+            label={saveButtonLabel(cat)}
+          />
+        </div>
+        );
+      })()}
     </div>
   );
 }

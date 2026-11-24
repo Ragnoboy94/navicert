@@ -4,8 +4,20 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ExternalLink, Plus, Trash2, Wand2 } from "lucide-react";
 import type { Service } from "@/lib/types";
-import { buildServiceSeo, uniqueSlug } from "@/lib/seo-content";
+import {
+  contentDraftStatusHint,
+  draftFlagsBySlug,
+  isContentPublished,
+} from "@/lib/content-publish";
+import {
+  buildServiceSeo,
+  normalizeSlugInput,
+  sanitizeSlugTyping,
+  uniqueSlug,
+} from "@/lib/seo-content";
 import { loadContent, saveContent } from "./api";
+import { ArticleRichEditor } from "./ArticleRichEditor";
+import { ContentFaqEditor } from "./ContentFaqEditor";
 import { AdminCard, Field, TextInput, TextArea, SaveButton, useSaveStatus } from "./ui";
 import { ImageUpload } from "./ImageUpload";
 
@@ -17,10 +29,24 @@ function emptyService(slug: string, title: string): Service {
     shortTitle: title,
     icon: "file-text",
     description,
+    body: "",
     features: [],
+    faq: [],
+    draft: true,
     seo: buildServiceSeo(title, description),
     priceFrom: "",
   };
+}
+
+function serviceTabLabel(service: Service): string {
+  const name = service.shortTitle || service.title || "Без названия";
+  return isContentPublished(service) ? name : `черновик · ${name}`;
+}
+
+function saveButtonLabel(service: Service): string {
+  return isContentPublished(service)
+    ? "Сохранить и обновить на сайте"
+    : "Сохранить черновик";
 }
 
 function migrateRecordKey(
@@ -39,6 +65,7 @@ export function ServicesEditor() {
   const [services, setServices] = useState<Service[]>([]);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const [seoManual, setSeoManual] = useState<Record<string, boolean>>({});
+  const [savedDraft, setSavedDraft] = useState<Record<string, boolean>>({});
   const seoManualRef = useRef(seoManual);
   seoManualRef.current = seoManual;
   const { status, run } = useSaveStatus();
@@ -46,6 +73,7 @@ export function ServicesEditor() {
   useEffect(() => {
     loadContent<Service[]>("services.json").then((data) => {
       setServices(data);
+      setSavedDraft(draftFlagsBySlug(data));
       if (data.length > 0) setOpenIndex(0);
     });
   }, []);
@@ -57,30 +85,46 @@ export function ServicesEditor() {
   }
 
   function updateTitle(index: number, title: string) {
-    let seoMigrate: { from: string; to: string } | null = null;
-
     setServices((prev) => {
       const service = prev[index];
-      const otherSlugs = prev.filter((_, i) => i !== index).map((s) => s.slug);
-      const newSlug = uniqueSlug(title, otherSlugs, "usluga");
-
-      if (newSlug !== service.slug && seoManualRef.current[service.slug]) {
-        seoMigrate = { from: service.slug, to: newSlug };
-      }
-
-      const patch: Partial<Service> = { title, slug: newSlug };
+      const patch: Partial<Service> = { title };
       if (!seoManualRef.current[service.slug]) {
         patch.seo = buildServiceSeo(title, service.description, service.priceFrom);
       }
-
       return prev.map((s, i) => (i === index ? { ...s, ...patch } : s));
     });
+  }
 
-    if (seoMigrate) {
-      setSeoManual((m) =>
-        migrateRecordKey(m, seoMigrate!.from, seoMigrate!.to)
-      );
-    }
+  function commitSlug(index: number, nextSlug: string) {
+    let from = "";
+    setServices((prev) => {
+      from = prev[index].slug;
+      if (from === nextSlug) return prev;
+      return prev.map((s, i) => (i === index ? { ...s, slug: nextSlug } : s));
+    });
+    if (!from || from === nextSlug) return;
+    setSeoManual((m) => migrateRecordKey(m, from, nextSlug));
+    setSavedDraft((m) => migrateRecordKey(m, from, nextSlug));
+  }
+
+  function updateSlug(index: number, raw: string) {
+    commitSlug(index, sanitizeSlugTyping(raw));
+  }
+
+  function finishSlug(index: number) {
+    const service = services[index];
+    if (!service) return;
+    commitSlug(index, normalizeSlugInput(service.slug, "usluga"));
+  }
+
+  function slugFromTitle(index: number) {
+    const service = services[index];
+    if (!service) return;
+    const otherSlugs = services.filter((_, i) => i !== index).map((s) => s.slug);
+    commitSlug(
+      index,
+      uniqueSlug(service.title || "usluga", otherSlugs, "usluga")
+    );
   }
 
   function updateDescription(index: number, description: string) {
@@ -188,9 +232,10 @@ export function ServicesEditor() {
 
   function removeService(index: number) {
     const service = services[index];
+    const label = isContentPublished(service) ? "услугу" : "черновик";
     if (
       !confirm(
-        `Удалить услугу «${service.title}»? Страница /uslugi/${service.slug} перестанет работать.`
+        `Удалить ${label} «${service.title}»? Страница /uslugi/${service.slug} перестанет работать.`
       )
     ) {
       return;
@@ -208,19 +253,32 @@ export function ServicesEditor() {
       delete copy[service.slug];
       return copy;
     });
+    setSavedDraft((m) => {
+      const copy = { ...m };
+      delete copy[service.slug];
+      return copy;
+    });
   }
 
   async function save() {
-    const slugs = services.map((s) => s.slug);
-    if (slugs.length !== new Set(slugs).size) {
-      alert("Есть повторяющиеся адреса. Проверьте названия услуг.");
-      return;
-    }
     if (services.some((s) => !s.title.trim())) {
       alert("У каждой услуги должно быть название.");
       return;
     }
-    await run(() => saveContent("services.json", services));
+    const normalized = services.map((s) => ({
+      ...s,
+      slug: normalizeSlugInput(s.slug, "usluga"),
+    }));
+    const slugs = normalized.map((s) => s.slug);
+    if (slugs.length !== new Set(slugs).size) {
+      alert("Есть повторяющиеся адреса. Проверьте адреса страниц.");
+      return;
+    }
+    await run(async () => {
+      await saveContent("services.json", normalized);
+      setServices(normalized);
+      setSavedDraft(draftFlagsBySlug(normalized));
+    });
   }
 
   if (services.length === 0 && status === "idle") {
@@ -233,8 +291,8 @@ export function ServicesEditor() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted">
-          Каждая услуга — отдельная страница. Адрес и SEO формируются из названия
-          (SEO можно править вручную). Цена:{" "}
+          Новые услуги — черновики. Снимите «Черновик» и сохраните, чтобы
+          опубликовать. Цена:{" "}
           <code className="rounded bg-background px-1">от 15 000 ₽</code>
         </p>
         <button type="button" onClick={addService} className="btn-primary gap-2 px-4 py-2 text-sm">
@@ -255,26 +313,35 @@ export function ServicesEditor() {
                 : "border border-border bg-white text-muted hover:border-primary/30"
             }`}
           >
-            {item.shortTitle || item.title || "Без названия"}
+            {serviceTabLabel(item)}
           </button>
         ))}
       </div>
 
-      {service && openIndex !== null && (
+      {service && openIndex !== null && (() => {
+        const savedAsDraft = savedDraft[service.slug] ?? true;
+        const livePublished = savedAsDraft === false;
+        const publishHint = contentDraftStatusHint(
+          Boolean(service.draft),
+          savedAsDraft
+        );
+        return (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-bold text-primary-dark">
               {service.title || "Новая услуга"}
             </h2>
             <div className="flex flex-wrap items-center gap-3">
-              <Link
-                href={`/uslugi/${service.slug}`}
-                target="_blank"
-                className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
-              >
-                Открыть на сайте
-                <ExternalLink className="h-3.5 w-3.5" />
-              </Link>
+              {livePublished && (
+                <Link
+                  href={`/uslugi/${service.slug}`}
+                  target="_blank"
+                  className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+                >
+                  Открыть на сайте
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={() => removeService(openIndex)}
@@ -288,6 +355,24 @@ export function ServicesEditor() {
 
           <AdminCard>
             <div className="grid gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <p className={`rounded-xl border px-4 py-3 text-sm leading-relaxed ${publishHint.tone}`}>
+                  {publishHint.text}
+                </p>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-background px-4 py-3 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(service.draft)}
+                    onChange={(e) =>
+                      update(openIndex, { draft: e.target.checked })
+                    }
+                    className="h-4 w-4 shrink-0 rounded border-border text-primary"
+                  />
+                  <span>Черновик</span>
+                </label>
+              </div>
               <Field label="Полное название">
                 <TextInput
                   value={service.title}
@@ -303,12 +388,30 @@ export function ServicesEditor() {
               <div className="sm:col-span-2">
                 <Field
                   label="Адрес страницы"
-                  hint="Формируется автоматически из названия (латиница)"
+                  hint="Задаётся отдельно от названия. Только латиница, цифры и дефис."
                 >
-                  <p className="rounded-xl border border-border bg-muted/20 px-4 py-3 text-sm text-muted">
-                    navicert.pro/uslugi/
-                    <span className="font-medium text-foreground">{service.slug}</span>
-                  </p>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <div className="flex min-w-0 flex-1 items-center overflow-hidden rounded-xl border border-border bg-background">
+                      <span className="shrink-0 border-r border-border bg-muted/20 px-3 py-3 text-sm text-muted">
+                        /uslugi/
+                      </span>
+                      <TextInput
+                        value={service.slug}
+                        onChange={(e) => updateSlug(openIndex, e.target.value)}
+                        onBlur={() => finishSlug(openIndex)}
+                        className="rounded-none border-0"
+                        placeholder="adres-stranicy"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => slugFromTitle(openIndex)}
+                      className="btn-ghost gap-2 px-3 py-2 text-sm whitespace-nowrap"
+                    >
+                      <Wand2 className="h-4 w-4" />
+                      Из названия
+                    </button>
+                  </div>
                 </Field>
               </div>
               <Field label="Цена «от …»">
@@ -332,13 +435,31 @@ export function ServicesEditor() {
                 </Field>
               </div>
               <div className="sm:col-span-2">
-                <Field label="Описание" hint="На странице услуги и в карточках">
+                <Field
+                  label="Краткое описание"
+                  hint="Под заголовком и в карточках. Влияет на SEO."
+                >
                   <TextArea
                     value={service.description}
                     onChange={(e) => updateDescription(openIndex, e.target.value)}
-                    className="min-h-[100px]"
+                    className="min-h-[80px]"
                   />
                 </Field>
+              </div>
+              <div className="sm:col-span-2">
+                <span className="mb-1.5 block text-sm font-medium text-foreground">
+                  Основной текст страницы
+                </span>
+                <p className="mb-2 text-xs text-muted">
+                  Заголовки, списки, ссылки и фото — как в статьях.
+                </p>
+                <ArticleRichEditor
+                  key={service.slug}
+                  value={service.body || ""}
+                  onChange={(body) => update(openIndex, { body })}
+                  slug={service.slug}
+                  folder="uploads"
+                />
               </div>
             </div>
           </AdminCard>
@@ -377,6 +498,11 @@ export function ServicesEditor() {
             </div>
           </AdminCard>
 
+          <ContentFaqEditor
+            items={service.faq || []}
+            onChange={(faq) => update(openIndex, { faq })}
+          />
+
           <AdminCard title="SEO">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm text-muted">
@@ -409,10 +535,15 @@ export function ServicesEditor() {
               </Field>
             </div>
           </AdminCard>
-        </div>
-      )}
 
-      <SaveButton onClick={save} status={status} />
+          <SaveButton
+            onClick={save}
+            status={status}
+            label={saveButtonLabel(service)}
+          />
+        </div>
+        );
+      })()}
     </div>
   );
 }

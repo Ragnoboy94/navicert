@@ -1,15 +1,22 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { isAuthenticated } from "@/lib/auth";
-import { articlesIndexPath, articlePagePath, articlePageUrl, articlesIndexUrl } from "@/lib/articles-routes";
+import {
+  articlesIndexPath,
+  articlePagePath,
+  articlePageUrl,
+  articlesIndexUrl,
+  getSiteUrl,
+} from "@/lib/articles-routes";
 import { isArticlePublished } from "@/lib/article-publish";
 import {
   contentFiles,
   readContentFile,
   writeContentFile,
 } from "@/lib/content";
+import { isContentPublished } from "@/lib/content-publish";
 import { notifySearchEngines } from "@/lib/search-indexing";
-import type { Article } from "@/lib/types";
+import type { Article, Category, Service } from "@/lib/types";
 
 function revalidateSiteContent(file: string, data: unknown) {
   revalidatePath("/", "layout");
@@ -47,17 +54,45 @@ function revalidateSiteContent(file: string, data: unknown) {
   }
 }
 
-function notifyPublishedArticles(data: unknown) {
-  if (!Array.isArray(data)) return;
-  const urls = data
-    .filter(
-      (item): item is Article =>
-        Boolean(item && typeof item === "object" && "slug" in item)
-    )
-    .filter((article) => isArticlePublished(article))
-    .map((article) => articlePageUrl(article.slug));
-  urls.push(articlesIndexUrl());
-  notifySearchEngines(urls);
+function slugItems<T extends { slug: string }>(
+  data: unknown
+): T[] {
+  if (!Array.isArray(data)) return [];
+  return data.filter(
+    (item): item is T =>
+      Boolean(item && typeof item === "object" && "slug" in item)
+  );
+}
+
+/** IndexNow: пуш URL в Яндекс / Bing после сохранения контента. */
+function notifySearchAfterSave(file: string, data: unknown) {
+  if (file === "articles.json") {
+    const urls = slugItems<Article>(data)
+      .filter((article) => isArticlePublished(article))
+      .map((article) => articlePageUrl(article.slug));
+    urls.push(articlesIndexUrl());
+    notifySearchEngines(urls);
+    return;
+  }
+
+  const site = getSiteUrl();
+
+  if (file === "services.json") {
+    const urls = slugItems<Service>(data)
+      .filter((service) => isContentPublished(service))
+      .map((service) => `${site}/uslugi/${service.slug}`);
+    urls.push(`${site}/uslugi`);
+    notifySearchEngines(urls);
+    return;
+  }
+
+  if (file === "categories.json") {
+    const urls = slugItems<Category>(data)
+      .filter((category) => isContentPublished(category))
+      .map((category) => `${site}/produkciya/${category.slug}`);
+    urls.push(`${site}/produkciya`);
+    notifySearchEngines(urls);
+  }
 }
 
 export async function GET(request: Request) {
@@ -92,9 +127,7 @@ export async function PUT(request: Request) {
     }
     writeContentFile(file, data);
     revalidateSiteContent(file, data);
-    if (file === "articles.json") {
-      notifyPublishedArticles(data);
-    }
+    notifySearchAfterSave(file, data);
     return NextResponse.json({ success: true });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Save failed";

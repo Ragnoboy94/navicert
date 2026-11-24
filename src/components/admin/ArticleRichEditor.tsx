@@ -135,22 +135,27 @@ export function ArticleRichEditor({
   value,
   onChange,
   slug,
+  folder = "articles",
 }: {
   value: string;
   onChange: (value: string) => void;
   slug: string;
+  /** Папка загрузки картинок (articles / uploads) */
+  folder?: string;
 }) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
   const [toolbar, setToolbar] = useState<ToolbarState>(EMPTY_TOOLBAR);
   const slugRef = useRef(slug);
+  const folderRef = useRef(folder);
   const skipExternalSync = useRef(false);
   const toolbarFrame = useRef(0);
   const onChangeRef = useRef(onChange);
   /** Не слать onChange до синхронизации — иначе TipTap затирает дефолтный HTML пустым <p>. */
   const acceptUpdates = useRef(false);
   slugRef.current = slug;
+  folderRef.current = folder;
   onChangeRef.current = onChange;
 
   const legacyMarkdown = useMemo(() => isLegacyArticleMarkdown(value), [value]);
@@ -224,7 +229,11 @@ export function ArticleRichEditor({
       setUploading(true);
       setError(null);
       try {
-        const { url } = await uploadImage(file, slugRef.current, "articles");
+        const { url } = await uploadImage(
+          file,
+          slugRef.current,
+          folderRef.current
+        );
         editor.chain().focus().setImage({ src: url, alt: "Фото" }).run();
       } catch (err) {
         setError(err instanceof Error ? err.message : "Не удалось загрузить");
@@ -273,7 +282,7 @@ export function ArticleRichEditor({
     <div className="overflow-hidden rounded-xl border border-border bg-white">
       {legacyMarkdown && !preview && (
         <div className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          Старая статья в Markdown. Текст загружен для редактирования — после сохранения
+          Старый текст в Markdown. Загружен для редактирования — после сохранения
           будет HTML, как в новом редакторе.
         </div>
       )}

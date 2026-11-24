@@ -1,16 +1,20 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CheckCircle } from "lucide-react";
-import { getServices, getService, getSite } from "@/lib/content";
+import { getPublishedServices, getService, getSite } from "@/lib/content";
+import { ArticleBodyContent } from "@/components/ArticleBodyContent";
 import { ContactForm } from "@/components/ContactForm";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { faqJsonLd, PageFaq } from "@/components/PageFaq";
 import { ServicePrice } from "@/components/ServicePrice";
 import { ServiceImageLightbox } from "@/components/uslugi/ServiceImageLightbox";
 import { parsePriceRub } from "@/lib/seo";
 
 export function generateStaticParams() {
-  return getServices().map((s) => ({ slug: s.slug }));
+  return getPublishedServices().map((s) => ({ slug: s.slug }));
 }
+
+export const dynamicParams = true;
 
 export async function generateMetadata({
   params,
@@ -48,6 +52,8 @@ export default async function ServicePage({
 
   const site = getSite();
   const priceValue = parsePriceRub(service.priceFrom);
+  const serviceFaq = service.faq || [];
+  const serviceFaqLd = faqJsonLd(serviceFaq);
   const serviceJsonLd = {
     "@context": "https://schema.org",
     "@type": "Service",
@@ -71,6 +77,12 @@ export default async function ServicePage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(serviceJsonLd) }}
       />
+      {serviceFaqLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(serviceFaqLd) }}
+        />
+      )}
 
       <div className="surface-muted section-compact">
         <div className="container-page max-w-4xl">
@@ -106,15 +118,25 @@ export default async function ServicePage({
       </div>
 
       <div className="surface-white section container-page max-w-4xl">
-        <h2 className="text-xl font-bold">Что входит в услугу</h2>
-        <ul className="mt-6 space-y-3">
-          {service.features.map((feature) => (
-            <li key={feature} className="flex items-start gap-3">
-              <CheckCircle className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-              <span className="text-muted">{feature}</span>
-            </li>
-          ))}
-        </ul>
+        {service.body?.trim() && (
+          <ArticleBodyContent text={service.body} />
+        )}
+
+        {service.features.length > 0 && (
+          <section className={service.body?.trim() ? "mt-12" : undefined}>
+            <h2 className="text-xl font-bold">Что входит в услугу</h2>
+            <ul className="mt-6 space-y-3">
+              {service.features.map((feature) => (
+                <li key={feature} className="flex items-start gap-3">
+                  <CheckCircle className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                  <span className="text-muted">{feature}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <PageFaq items={serviceFaq} />
 
         <div className="mt-12 rounded-2xl border border-border bg-card p-8">
           <h2 className="text-xl font-bold">Заказать оформление</h2>

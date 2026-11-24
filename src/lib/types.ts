@@ -132,7 +132,13 @@ export interface Service {
   image?: string;
   priceFrom: string;
   description: string;
+  /** Основной текст (HTML из редактора; старые записи могут быть в Markdown) */
+  body?: string;
   features: string[];
+  /** FAQ на странице услуги */
+  faq?: FaqItem[];
+  /** Черновик — не показывается на сайте */
+  draft?: boolean;
   seo: {
     title: string;
     description: string;
@@ -143,11 +149,15 @@ export interface Category {
   slug: string;
   title: string;
   description: string;
-  /** Основной текст страницы (Markdown): заголовки, списки, жирный. */
+  /** Основной текст (HTML из редактора; старые записи могут быть в Markdown) */
   body?: string;
   /** Превью на /produkciya (не на странице категории). */
   image?: string;
   documents: string[];
+  /** FAQ на странице категории */
+  faq?: FaqItem[];
+  /** Черновик — не показывается на сайте */
+  draft?: boolean;
   seo: {
     title: string;
     description: string;
@@ -166,6 +176,8 @@ export interface Article {
   /** Дата публикации (YYYY-MM-DD). Статья появится на сайте в этот день, если не черновик */
   publishedAt: string;
   updatedAt?: string;
+  /** FAQ на странице статьи */
+  faq?: FaqItem[];
   /** Черновик — не показывается на сайте */
   draft?: boolean;
   seo: {

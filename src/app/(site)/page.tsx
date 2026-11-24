@@ -13,8 +13,8 @@ import { ContactSection } from "@/components/home/ContactSection";
 import type { Metadata } from "next";
 import {
   getSite,
-  getServices,
-  getCategories,
+  getPublishedServices,
+  getPublishedCategories,
   getAdvantages,
   getSteps,
   getWhyUs,
@@ -35,14 +35,14 @@ export const metadata: Metadata = {
 
 export default function HomePage() {
   const site = getSite();
-  const services = getServices();
+  const services = getPublishedServices();
   const latestArticle = getLatestArticle();
 
   return (
     <>
       <Hero site={site} />
       <ServicesSection services={services} />
-      <CategoriesGrid categories={getCategories()} />
+      <CategoriesGrid categories={getPublishedCategories()} />
       {latestArticle && <LatestArticle article={latestArticle} />}
       <TrustWhy advantages={getAdvantages()} whyUs={getWhyUs()} />
       <Steps steps={getSteps()} />

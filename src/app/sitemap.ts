@@ -1,6 +1,10 @@
 import type { MetadataRoute } from "next";
 import { articleLastModified } from "@/lib/article-dates";
-import { getServices, getCategories, getPublishedArticles } from "@/lib/content";
+import {
+  getPublishedServices,
+  getPublishedCategories,
+  getPublishedArticles,
+} from "@/lib/content";
 import { articlePageUrl, articlesIndexUrl } from "@/lib/articles-routes";
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -20,14 +24,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${baseUrl}/privacy`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.3 },
   ];
 
-  const servicePages = getServices().map((s) => ({
+  const servicePages = getPublishedServices().map((s) => ({
     url: `${baseUrl}/uslugi/${s.slug}`,
     lastModified: new Date(),
     changeFrequency: "monthly" as const,
     priority: 0.8,
   }));
 
-  const categoryPages = getCategories().map((c) => ({
+  const categoryPages = getPublishedCategories().map((c) => ({
     url: `${baseUrl}/produkciya/${c.slug}`,
     lastModified: new Date(),
     changeFrequency: "monthly" as const,

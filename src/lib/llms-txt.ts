@@ -1,8 +1,8 @@
 import {
-  getCategories,
   getFaq,
   getPublishedArticles,
-  getServices,
+  getPublishedCategories,
+  getPublishedServices,
   getSite,
 } from "@/lib/content";
 import { siteBaseUrl } from "@/lib/jsonld";
@@ -15,8 +15,8 @@ function link(label: string, url: string, note?: string): string {
 export function buildLlmsTxt(): string {
   const site = getSite();
   const base = siteBaseUrl();
-  const services = getServices();
-  const categories = getCategories();
+  const services = getPublishedServices();
+  const categories = getPublishedCategories();
   const articles = getPublishedArticles().slice(0, 12);
 
   const lines: string[] = [
@@ -87,8 +87,8 @@ export function buildLlmsTxt(): string {
 export function buildLlmsFullTxt(): string {
   const site = getSite();
   const base = siteBaseUrl();
-  const services = getServices();
-  const categories = getCategories();
+  const services = getPublishedServices();
+  const categories = getPublishedCategories();
   const faq = getFaq();
   const articles = getPublishedArticles().slice(0, 20);
 

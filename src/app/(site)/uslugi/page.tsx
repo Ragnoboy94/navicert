@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getServices, getSite } from "@/lib/content";
+import { getPublishedServices, getSite } from "@/lib/content";
 import { SectionHeading } from "@/components/SectionHeading";
 import { ContactForm } from "@/components/ContactForm";
 import { ServicesSearchList } from "@/components/uslugi/ServicesSearchList";
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 };
 
 export default function ServicesPage() {
-  const services = getServices();
+  const services = getPublishedServices();
 
   return (
     <div className="section surface-white">

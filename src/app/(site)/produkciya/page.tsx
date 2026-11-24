@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getCategories } from "@/lib/content";
+import { getPublishedCategories } from "@/lib/content";
 import { SectionHeading } from "@/components/SectionHeading";
 import { CategoriesSearchList } from "@/components/produkciya/CategoriesSearchList";
 
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 export default function CategoriesPage() {
-  const categories = getCategories();
+  const categories = getPublishedCategories();
 
   return (
     <div className="section surface-muted">

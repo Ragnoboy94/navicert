@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { FileText } from "lucide-react";
-import { getCategories, getCategory, getSite } from "@/lib/content";
-import { MarkdownContent } from "@/lib/markdown";
+import { getPublishedCategories, getCategory, getSite } from "@/lib/content";
+import { ArticleBodyContent } from "@/components/ArticleBodyContent";
 import { ContactForm } from "@/components/ContactForm";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { faqJsonLd, PageFaq } from "@/components/PageFaq";
 
 export function generateStaticParams() {
-  return getCategories().map((c) => ({ slug: c.slug }));
+  return getPublishedCategories().map((c) => ({ slug: c.slug }));
 }
 
 export const dynamicParams = true;
@@ -45,6 +46,8 @@ export default async function CategoryPage({
 
   const site = getSite();
   const hasBody = Boolean(category.body?.trim());
+  const categoryFaq = category.faq || [];
+  const categoryFaqLd = faqJsonLd(categoryFaq);
 
   const categoryJsonLd = {
     "@context": "https://schema.org",
@@ -61,6 +64,12 @@ export default async function CategoryPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(categoryJsonLd) }}
       />
+      {categoryFaqLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(categoryFaqLd) }}
+        />
+      )}
       <div>
         <div className="surface-muted section-compact">
           <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
@@ -81,7 +90,7 @@ export default async function CategoryPage({
         </div>
 
         <div className="surface-white section container-page max-w-4xl">
-          {hasBody && <MarkdownContent text={category.body!} />}
+          {hasBody && <ArticleBodyContent text={category.body!} />}
 
           {category.documents.length > 0 && (
             <section className={hasBody ? "mt-12" : undefined}>
@@ -99,6 +108,8 @@ export default async function CategoryPage({
               </ul>
             </section>
           )}
+
+          <PageFaq items={categoryFaq} />
 
           <div className="mt-12 rounded-2xl border border-border bg-card p-8">
             <h2 className="text-xl font-bold">Бесплатная консультация</h2>

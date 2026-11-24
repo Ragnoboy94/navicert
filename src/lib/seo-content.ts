@@ -69,6 +69,32 @@ export function uniqueSlug(
   return `${slug}-${n}`;
 }
 
+/**
+ * Ввод адреса в процессе печати: транслит + a-z0-9-, хвостовой дефис можно оставить.
+ * Финальная нормализация — normalizeSlugInput / slugify.
+ */
+export function sanitizeSlugTyping(raw: string): string {
+  const lower = raw.trimStart().toLowerCase();
+  let result = "";
+
+  for (const char of lower) {
+    if (translit[char] !== undefined) {
+      result += translit[char];
+    } else if (/[a-z0-9]/.test(char)) {
+      result += char;
+    } else if (char === " " || char === "-" || char === "_") {
+      result += "-";
+    }
+  }
+
+  return result.replace(/-+/g, "-").replace(/^-/g, "").slice(0, 80);
+}
+
+/** Финальный адрес: без крайних дефисов; пустой → fallback. */
+export function normalizeSlugInput(raw: string, fallback = "stranica"): string {
+  return slugify(raw) || fallback;
+}
+
 function trimDescription(text: string, max = 160): string {
   const t = text.trim();
   if (t.length <= max) return t;

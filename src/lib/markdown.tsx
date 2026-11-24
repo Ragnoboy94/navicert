@@ -8,10 +8,10 @@ const IMAGE_LINE_RE = /^!\[([^\]]*)\]\(([^)]+)\)$/;
 const HR_LINE_RE = /^(-{3,}|\*{3,}|_{3,})$/;
 const EXTERNAL_LINK_RE = /^https?:\/\//i;
 
-/** Префикс строки: абзац с красной строкой (включается кнопкой ¶ в редакторе) */
-export const ARTICLE_INDENT_PREFIX = "¶ ";
+/** Префикс строки legacy-Markdown: абзац с красной строкой */
+const ARTICLE_INDENT_PREFIX = "¶ ";
 
-export function stripArticleIndent(line: string): {
+function stripArticleIndent(line: string): {
   indent: boolean;
   text: string;
 } {
@@ -19,14 +19,6 @@ export function stripArticleIndent(line: string): {
     return { indent: true, text: line.slice(ARTICLE_INDENT_PREFIX.length) };
   }
   return { indent: false, text: line };
-}
-
-export function toggleArticleIndent(line: string): string {
-  const trimmedStart = line.trimStart();
-  const leading = line.slice(0, line.length - trimmedStart.length);
-  const { indent, text } = stripArticleIndent(trimmedStart);
-  if (indent) return leading + text;
-  return leading + (text ? ARTICLE_INDENT_PREFIX + text : ARTICLE_INDENT_PREFIX);
 }
 
 function parseInline(text: string, keyPrefix: string): ReactNode[] {

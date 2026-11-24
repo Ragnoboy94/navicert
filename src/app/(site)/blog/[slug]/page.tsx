@@ -11,6 +11,7 @@ import {
 import { ArticleBodyContent } from "@/components/ArticleBodyContent";
 import { ContactForm } from "@/components/ContactForm";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { faqJsonLd, PageFaq } from "@/components/PageFaq";
 
 export function generateStaticParams() {
   return getPublishedArticles().map((a) => ({ slug: a.slug }));
@@ -69,6 +70,8 @@ export default async function ArticlePage({
   const site = getSite();
   const baseUrl = getSiteUrl();
 
+  const articleFaq = article.faq || [];
+  const articleFaqLd = faqJsonLd(articleFaq);
   const articleJsonLd = {
     "@context": "https://schema.org",
     "@type": "Article",
@@ -95,6 +98,12 @@ export default async function ArticlePage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }}
       />
+      {articleFaqLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(articleFaqLd) }}
+        />
+      )}
       <div>
         <div className="surface-muted section-compact">
           <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
@@ -140,6 +149,8 @@ export default async function ArticlePage({
 
         <div className="surface-white section container-page max-w-3xl">
           <ArticleBodyContent text={article.body} />
+
+          <PageFaq items={articleFaq} />
 
           <div className="mt-12 rounded-2xl border border-border bg-card p-8">
             <h2 className="text-xl font-bold">Нужна консультация?</h2>

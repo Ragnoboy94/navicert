@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ExternalLink, Plus, Trash2 } from "lucide-react";
+import { ExternalLink, Plus, Trash2, Wand2 } from "lucide-react";
 import type { Article } from "@/lib/types";
 import {
   buildArticleSeoFromContent,
   excerptFromBody,
+  normalizeSlugInput,
+  sanitizeSlugTyping,
   uniqueSlug,
 } from "@/lib/seo-content";
 import {
@@ -19,8 +21,10 @@ import {
   articlePagePath,
   articlesIndexPath,
 } from "@/lib/articles-routes";
+import { contentDraftStatusHint } from "@/lib/content-publish";
 import { loadContent, saveContent } from "./api";
 import { ArticleRichEditor } from "./ArticleRichEditor";
+import { ContentFaqEditor } from "./ContentFaqEditor";
 import { ImageUpload } from "./ImageUpload";
 import { AdminCard, Field, TextInput, TextArea, SaveButton, useSaveStatus } from "./ui";
 
@@ -31,29 +35,52 @@ function emptyArticle(slug: string, title: string): Article {
     excerpt: "",
     body: "",
     publishedAt: todayDateIso(),
+    faq: [],
     draft: true,
     seo: buildArticleSeoFromContent(title, "", ""),
   };
 }
 
-function publishStatusHint(article: Article): { tone: string; text: string } {
+function articlePublishFingerprint(article: Article): string {
+  return `${Boolean(article.draft)}|${article.publishedAt}`;
+}
+
+function fingerprintsBySlug(list: Article[]): Record<string, string> {
+  return Object.fromEntries(
+    list.map((a) => [a.slug, articlePublishFingerprint(a)])
+  );
+}
+
+function publishStatusHint(
+  article: Article,
+  savedFingerprint: string | undefined
+): { tone: string; text: string } {
   const status = getArticlePublishStatus(article);
+  const currentFp = articlePublishFingerprint(article);
+  const dirty =
+    savedFingerprint === undefined
+      ? status !== "draft"
+      : currentFp !== savedFingerprint;
+
   if (status === "draft") {
-    return {
-      tone: "border-amber-200 bg-amber-50 text-amber-950",
-      text: "Черновик — статья скрыта с сайта и не попадает в Google / Яндекс. Снимите галочку «Черновик» и сохраните.",
-    };
+    return contentDraftStatusHint(true, !dirty);
   }
+
   if (status === "scheduled") {
+    const date = formatPublishDateRu(article.publishedAt);
+    if (dirty) {
+      return {
+        tone: "border-sky-200 bg-sky-50 text-sky-950",
+        text: `После сохранения будет запланирована на ${date} (00:00 МСК).`,
+      };
+    }
     return {
       tone: "border-sky-200 bg-sky-50 text-sky-950",
-      text: `Запланирована на ${formatPublishDateRu(article.publishedAt)} (00:00 МСК). После этой даты появится на сайте и в sitemap.`,
+      text: `Запланирована на ${date} (00:00 МСК). После этой даты появится на сайте.`,
     };
   }
-  return {
-    tone: "border-green-200 bg-green-50 text-green-950",
-    text: "Опубликована на сайте и в sitemap. Появление в Google / Яндекс обычно занимает от нескольких дней до 2 недель.",
-  };
+
+  return contentDraftStatusHint(false, dirty);
 }
 
 function saveButtonLabel(article: Article): string {
@@ -104,11 +131,13 @@ function nextOpenIndex(
 export function ArticlesEditor() {
   const [articles, setArticles] = useState<Article[]>([]);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const [savedPublish, setSavedPublish] = useState<Record<string, string>>({});
   const { status, run } = useSaveStatus();
 
   useEffect(() => {
     loadContent<Article[]>("articles.json").then((data) => {
       setArticles(data);
+      setSavedPublish(fingerprintsBySlug(data));
       if (data.length > 0) setOpenIndex(0);
     });
   }, []);
@@ -120,16 +149,50 @@ export function ArticlesEditor() {
   }
 
   function updateTitle(index: number, title: string) {
+    setArticles((prev) =>
+      prev.map((a, i) =>
+        i === index ? withAutoSeo({ ...a, title }) : a
+      )
+    );
+  }
+
+  function commitSlug(index: number, nextSlug: string) {
+    let from = "";
     setArticles((prev) => {
-      const article = prev[index];
-      const otherSlugs = prev.filter((_, i) => i !== index).map((a) => a.slug);
-      const newSlug = uniqueSlug(title, otherSlugs, "statya");
+      from = prev[index].slug;
+      if (from === nextSlug) return prev;
       return prev.map((a, i) =>
-        i === index
-          ? withAutoSeo({ ...a, title, slug: newSlug })
-          : a
+        i === index ? withAutoSeo({ ...a, slug: nextSlug }) : a
       );
     });
+    if (!from || from === nextSlug) return;
+    setSavedPublish((m) => {
+      if (!(from in m)) return m;
+      const next = { ...m };
+      next[nextSlug] = next[from];
+      delete next[from];
+      return next;
+    });
+  }
+
+  function updateSlug(index: number, raw: string) {
+    commitSlug(index, sanitizeSlugTyping(raw));
+  }
+
+  function finishSlug(index: number) {
+    const article = articles[index];
+    if (!article) return;
+    commitSlug(index, normalizeSlugInput(article.slug, "statya"));
+  }
+
+  function slugFromTitle(index: number) {
+    const article = articles[index];
+    if (!article) return;
+    const otherSlugs = articles.filter((_, i) => i !== index).map((a) => a.slug);
+    commitSlug(
+      index,
+      uniqueSlug(article.title || "statya", otherSlugs, "statya")
+    );
   }
 
   function addArticle() {
@@ -170,16 +233,22 @@ export function ArticlesEditor() {
     await run(async () => {
       await saveContent("articles.json", next);
       setArticles(next);
+      setSavedPublish(fingerprintsBySlug(next));
       setOpenIndex(newOpen);
     });
   }
 
   async function save() {
-    const normalized = normalizeArticles(articles);
+    const normalized = normalizeArticles(
+      articles.map((a) => ({
+        ...a,
+        slug: normalizeSlugInput(a.slug, "statya"),
+      }))
+    );
 
     const slugs = normalized.map((a) => a.slug);
     if (slugs.length !== new Set(slugs).size) {
-      alert("Есть повторяющиеся адреса. Проверьте названия статей.");
+      alert("Есть повторяющиеся адреса. Проверьте адреса страниц.");
       return;
     }
     if (normalized.some((a) => !a.title.trim())) {
@@ -190,6 +259,7 @@ export function ArticlesEditor() {
     await run(async () => {
       await saveContent("articles.json", normalized);
       setArticles(normalized);
+      setSavedPublish(fingerprintsBySlug(normalized));
     });
   }
 
@@ -248,7 +318,15 @@ export function ArticlesEditor() {
       </div>
 
       {article && openIndex !== null && (() => {
-        const publishHint = publishStatusHint(article);
+        const savedFp = savedPublish[article.slug];
+        const publishHint = publishStatusHint(article, savedFp);
+        const livePublished =
+          savedFp !== undefined &&
+          isArticlePublished({
+            ...article,
+            draft: savedFp.startsWith("true") ? true : false,
+            publishedAt: savedFp.slice(savedFp.indexOf("|") + 1),
+          });
         return (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -256,7 +334,7 @@ export function ArticlesEditor() {
               {articlePagePath(article.slug)}
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              {isArticlePublished(article) && (
+              {livePublished && (
                 <Link
                   href={articlePagePath(article.slug)}
                   target="_blank"
@@ -290,6 +368,34 @@ export function ArticlesEditor() {
                   onChange={(e) => updateTitle(openIndex, e.target.value)}
                   placeholder="Например: Сертификация косметики в 2026 году"
                 />
+              </Field>
+
+              <Field
+                label="Адрес страницы"
+                hint="Задаётся отдельно от заголовка. Только латиница, цифры и дефис."
+              >
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <div className="flex min-w-0 flex-1 items-center overflow-hidden rounded-xl border border-border bg-background">
+                    <span className="shrink-0 border-r border-border bg-muted/20 px-3 py-3 text-sm text-muted">
+                      /blog/
+                    </span>
+                    <TextInput
+                      value={article.slug}
+                      onChange={(e) => updateSlug(openIndex, e.target.value)}
+                      onBlur={() => finishSlug(openIndex)}
+                      className="rounded-none border-0"
+                      placeholder="adres-statyi"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => slugFromTitle(openIndex)}
+                    className="btn-ghost gap-2 px-3 py-2 text-sm whitespace-nowrap"
+                  >
+                    <Wand2 className="h-4 w-4" />
+                    Из названия
+                  </button>
+                </div>
               </Field>
 
               <Field
@@ -327,7 +433,7 @@ export function ArticlesEditor() {
                   </label>
                 </div>
                 <span className="mt-1.5 block text-xs text-muted">
-                  Статья появится на сайте, в RSS и sitemap в выбранный день (с 00:00 по Москве).
+                  Статья появится на сайте в выбранный день (с 00:00 по Москве).
                   Снимите «Черновик», чтобы запланировать или опубликовать.
                 </span>
               </Field>
@@ -359,6 +465,11 @@ export function ArticlesEditor() {
                   />
                 </div>
               </details>
+
+              <ContentFaqEditor
+                items={article.faq || []}
+                onChange={(faq) => update(openIndex, { faq })}
+              />
 
               <details className="rounded-xl border border-border bg-background/60 px-4 py-3">
                 <summary className="cursor-pointer text-sm font-medium text-primary">

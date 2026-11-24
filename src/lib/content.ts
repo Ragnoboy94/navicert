@@ -15,6 +15,7 @@ import type {
   WhyUsItem,
 } from "./types";
 import { isArticlePublished } from "./article-publish";
+import { isContentPublished } from "./content-publish";
 
 const contentDir =
   process.env.CONTENT_DIR?.trim() || path.join(process.cwd(), "content");
@@ -45,16 +46,28 @@ export function getServices(): Service[] {
   return readJson<Service[]>("services.json");
 }
 
+export function getPublishedServices(): Service[] {
+  return getServices().filter((s) => isContentPublished(s));
+}
+
 export function getService(slug: string): Service | undefined {
-  return getServices().find((s) => s.slug === slug);
+  const service = getServices().find((s) => s.slug === slug);
+  if (!service || !isContentPublished(service)) return undefined;
+  return service;
 }
 
 export function getCategories(): Category[] {
   return readJson<Category[]>("categories.json");
 }
 
+export function getPublishedCategories(): Category[] {
+  return getCategories().filter((c) => isContentPublished(c));
+}
+
 export function getCategory(slug: string): Category | undefined {
-  return getCategories().find((c) => c.slug === slug);
+  const category = getCategories().find((c) => c.slug === slug);
+  if (!category || !isContentPublished(category)) return undefined;
+  return category;
 }
 
 export function getArticles(): Article[] {
