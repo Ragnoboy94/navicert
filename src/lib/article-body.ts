@@ -18,7 +18,7 @@ const ALLOWED_TAGS = [
   "br",
 ];
 
-const ALLOWED_ATTR = ["href", "src", "alt", "class", "target", "rel"];
+const ALLOWED_ATTR = ["href", "src", "alt", "class", "target", "rel", "id"];
 
 export function isArticleHtml(body: string): boolean {
   return body.trimStart().startsWith("<");
