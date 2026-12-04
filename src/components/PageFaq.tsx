@@ -1,12 +1,18 @@
 import { ChevronDown } from "lucide-react";
 import type { FaqItem } from "@/lib/types";
 
-export function PageFaq({ items }: { items: FaqItem[] }) {
+export function PageFaq({
+  items,
+  id,
+}: {
+  items: FaqItem[];
+  id?: string;
+}) {
   const list = items.filter((item) => item.question.trim());
   if (list.length === 0) return null;
 
   return (
-    <section className="mt-12">
+    <section id={id} className="mt-12 scroll-mt-28">
       <h2 className="text-xl font-bold">Часто задаваемые вопросы</h2>
       <div className="mt-4 flex flex-col gap-2">
         {list.map((item, index) => (

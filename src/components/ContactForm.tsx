@@ -15,6 +15,8 @@ import type { QuizOutcome, QuizResult } from "@/lib/types";
 interface ContactFormProps {
   source?: string;
   service?: string;
+  /** Префикс id полей — если на странице две формы */
+  idPrefix?: string;
   compact?: boolean;
   darkLabels?: boolean;
   /** Скрыть поле e-mail и подставить значение по умолчанию (быстрый заказ) */
@@ -53,6 +55,7 @@ export function ContactForm({
   source = "website",
   service,
   compact = false,
+  idPrefix = "",
   darkLabels = false,
   hideEmail = false,
   defaultEmail = "",
@@ -189,9 +192,9 @@ export function ContactForm({
         className="pointer-events-none absolute -left-[9999px] h-0 w-0 overflow-hidden opacity-0"
         aria-hidden
       >
-        <label htmlFor="company">Компания</label>
+        <label htmlFor={`${idPrefix}company`}>Компания</label>
         <input
-          id="company"
+          id={`${idPrefix}company`}
           name="company"
           type="text"
           tabIndex={-1}
@@ -205,11 +208,11 @@ export function ContactForm({
 
       <div className={compact ? "space-y-3" : "grid gap-4 sm:grid-cols-2"}>
         <div>
-          <label htmlFor="name" className={labelClass}>
+          <label htmlFor={`${idPrefix}name`} className={labelClass}>
             Имя <span className="text-red-500">*</span>
           </label>
           <input
-            id="name"
+            id={`${idPrefix}name`}
             name="name"
             required
             minLength={2}
@@ -223,10 +226,10 @@ export function ContactForm({
           )}
         </div>
         <div>
-          <label htmlFor="phone" className={labelClass}>
+          <label htmlFor={`${idPrefix}phone`} className={labelClass}>
             Телефон <span className="text-red-500">*</span>
           </label>
-          <PhoneInput key={phoneKey} id="phone" name="phone" />
+          <PhoneInput key={phoneKey} id={`${idPrefix}phone`} name="phone" />
         </div>
       </div>
 
@@ -234,11 +237,11 @@ export function ContactForm({
         <input type="hidden" name="email" value={defaultEmail} />
       ) : !compact ? (
         <div>
-          <label htmlFor="email" className={labelClass}>
+          <label htmlFor={`${idPrefix}email`} className={labelClass}>
             E-mail
           </label>
           <input
-            id="email"
+            id={`${idPrefix}email`}
             name="email"
             type="email"
             placeholder="email@example.com"
@@ -249,13 +252,13 @@ export function ContactForm({
 
       {!compact && !service && (
         <div>
-          <label htmlFor="message" className={labelClass}>
+          <label htmlFor={`${idPrefix}message`} className={labelClass}>
             {activeResult || activeOutcome
               ? "Комментарий к расчёту"
               : "Сообщение"}
           </label>
           <textarea
-            id="message"
+            id={`${idPrefix}message`}
             name="message"
             rows={3}
             maxLength={2000}

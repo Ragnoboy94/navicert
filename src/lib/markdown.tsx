@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { createHeadingIdFactory, markdownHeadingText } from "@/lib/content-toc";
 
 const INLINE_RE =
   /\*\*([^*]+)\*\*|\*([^*]+)\*|~~([^~]+)~~|\[([^\]]+)\]\(([^)]+)\)/g;
@@ -88,6 +89,7 @@ export function renderMarkdown(text: string): ReactNode[] {
   const elements: ReactNode[] = [];
   let listItems: string[] = [];
   let key = 0;
+  const nextHeadingId = createHeadingIdFactory();
 
   function flushList() {
     if (listItems.length === 0) return;
@@ -137,13 +139,19 @@ export function renderMarkdown(text: string): ReactNode[] {
 
     if (trimmed.startsWith("### ")) {
       flushList();
+      const heading = trimmed.slice(4);
       elements.push(
-        <h3 key={key++}>{parseInline(trimmed.slice(4), `h3${key}`)}</h3>
+        <h3 key={key++} id={nextHeadingId(markdownHeadingText(heading))}>
+          {parseInline(heading, `h3${key}`)}
+        </h3>
       );
     } else if (trimmed.startsWith("## ")) {
       flushList();
+      const heading = trimmed.slice(3);
       elements.push(
-        <h2 key={key++}>{parseInline(trimmed.slice(3), `h2${key}`)}</h2>
+        <h2 key={key++} id={nextHeadingId(markdownHeadingText(heading))}>
+          {parseInline(heading, `h2${key}`)}
+        </h2>
       );
     } else if (trimmed.startsWith("# ")) {
       flushList();

@@ -8,9 +8,11 @@ import {
   articlesIndexPath,
   getSiteUrl,
 } from "@/lib/articles-routes";
+import { buildArticleToc } from "@/lib/content-toc";
 import { ArticleBodyContent } from "@/components/ArticleBodyContent";
-import { ContactForm } from "@/components/ContactForm";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { ContentLeadCard } from "@/components/ContentLeadCard";
+import { ContentToc } from "@/components/ContentToc";
 import { faqJsonLd, PageFaq } from "@/components/PageFaq";
 
 export function generateStaticParams() {
@@ -69,6 +71,9 @@ export default async function ArticlePage({
 
   const site = getSite();
   const baseUrl = getSiteUrl();
+  const toc = buildArticleToc(article);
+  const leadDescription =
+    "Подскажем, какие документы нужны именно для вашей продукции.";
 
   const articleFaq = article.faq || [];
   const articleFaqLd = faqJsonLd(articleFaq);
@@ -126,6 +131,17 @@ export default async function ArticlePage({
             <p className="mt-4 text-lg leading-relaxed text-muted">
               {article.excerpt}
             </p>
+
+            <div className="mt-8">
+              <ContentLeadCard
+                source={`article:${slug}`}
+                service={article.title}
+                heading="Нужна консультация?"
+                description={leadDescription}
+                compact
+                formIdPrefix="art-top-"
+              />
+            </div>
           </div>
         </div>
 
@@ -147,22 +163,30 @@ export default async function ArticlePage({
           </div>
         )}
 
-        <div className="surface-white section container-page max-w-3xl">
-          <ArticleBodyContent text={article.body} />
+        <div className="surface-white section container-page max-w-4xl">
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_240px]">
+            <div className="min-w-0">
+              <ContentToc headings={toc} variant="mobile" />
 
-          <PageFaq items={articleFaq} />
+              <ArticleBodyContent text={article.body} />
 
-          <div className="mt-12 rounded-2xl border border-border bg-card p-8">
-            <h2 className="text-xl font-bold">Нужна консультация?</h2>
-            <p className="mt-2 text-sm text-muted">
-              Подскажем, какие документы нужны именно для вашей продукции.
-            </p>
-            <div className="mt-6">
-              <ContactForm
-                source={`article:${slug}`}
-                service={article.title}
-              />
+              <PageFaq items={articleFaq} id="faq" />
+
+              <div className="mt-12 scroll-mt-28">
+                <ContentLeadCard
+                  id="zakazat"
+                  source={`article:${slug}`}
+                  service={article.title}
+                  heading="Нужна консультация?"
+                  description={leadDescription}
+                  formIdPrefix="art-bottom-"
+                />
+              </div>
             </div>
+
+            <aside className="relative hidden lg:block">
+              <ContentToc headings={toc} variant="sidebar" />
+            </aside>
           </div>
         </div>
       </div>

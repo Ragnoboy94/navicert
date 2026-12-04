@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { FileText } from "lucide-react";
 import { getPublishedCategories, getCategory, getSite } from "@/lib/content";
+import { buildCategoryToc } from "@/lib/content-toc";
 import { ArticleBodyContent } from "@/components/ArticleBodyContent";
-import { ContactForm } from "@/components/ContactForm";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { ContentLeadCard } from "@/components/ContentLeadCard";
+import { ContentToc } from "@/components/ContentToc";
 import { faqJsonLd, PageFaq } from "@/components/PageFaq";
 
 export function generateStaticParams() {
@@ -48,6 +50,9 @@ export default async function CategoryPage({
   const hasBody = Boolean(category.body?.trim());
   const categoryFaq = category.faq || [];
   const categoryFaqLd = faqJsonLd(categoryFaq);
+  const toc = buildCategoryToc(category);
+  const leadDescription =
+    "Определим точный перечень документов для вашей продукции.";
 
   const categoryJsonLd = {
     "@context": "https://schema.org",
@@ -86,42 +91,64 @@ export default async function CategoryPage({
             <p className="mt-4 text-lg leading-relaxed text-muted">
               {category.description}
             </p>
+
+            <div className="mt-8">
+              <ContentLeadCard
+                source={`category:${slug}`}
+                service={category.title}
+                heading="Бесплатная консультация"
+                description={leadDescription}
+                compact
+                formIdPrefix="cat-top-"
+              />
+            </div>
           </div>
         </div>
 
         <div className="surface-white section container-page max-w-4xl">
-          {hasBody && <ArticleBodyContent text={category.body!} />}
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_240px]">
+            <div className="min-w-0">
+              <ContentToc headings={toc} variant="mobile" />
 
-          {category.documents.length > 0 && (
-            <section className={hasBody ? "mt-12" : undefined}>
-              <h2 className="text-xl font-bold">Необходимые документы</h2>
-              <ul className="mt-6 space-y-3">
-                {category.documents.map((doc) => (
-                  <li
-                    key={doc}
-                    className="flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3"
-                  >
-                    <FileText className="h-5 w-5 shrink-0 text-primary" />
-                    <span>{doc}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+              {hasBody && <ArticleBodyContent text={category.body!} />}
 
-          <PageFaq items={categoryFaq} />
+              {category.documents.length > 0 && (
+                <section
+                  id="dokumenty"
+                  className={`scroll-mt-28 ${hasBody ? "mt-12" : ""}`}
+                >
+                  <h2 className="text-xl font-bold">Необходимые документы</h2>
+                  <ul className="mt-6 space-y-3">
+                    {category.documents.map((doc) => (
+                      <li
+                        key={doc}
+                        className="flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3"
+                      >
+                        <FileText className="h-5 w-5 shrink-0 text-primary" />
+                        <span>{doc}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
 
-          <div className="mt-12 rounded-2xl border border-border bg-card p-8">
-            <h2 className="text-xl font-bold">Бесплатная консультация</h2>
-            <p className="mt-2 text-sm text-muted">
-              Определим точный перечень документов для вашей продукции.
-            </p>
-            <div className="mt-6">
-              <ContactForm
-                source={`category:${slug}`}
-                service={category.title}
-              />
+              <PageFaq items={categoryFaq} id="faq" />
+
+              <div className="mt-12 scroll-mt-28">
+                <ContentLeadCard
+                  id="zakazat"
+                  source={`category:${slug}`}
+                  service={category.title}
+                  heading="Бесплатная консультация"
+                  description={leadDescription}
+                  formIdPrefix="cat-bottom-"
+                />
+              </div>
             </div>
+
+            <aside className="relative hidden lg:block">
+              <ContentToc headings={toc} variant="sidebar" />
+            </aside>
           </div>
         </div>
       </div>
