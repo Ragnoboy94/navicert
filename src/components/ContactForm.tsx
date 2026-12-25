@@ -18,6 +18,8 @@ interface ContactFormProps {
   /** Префикс id полей — если на странице две формы */
   idPrefix?: string;
   compact?: boolean;
+  /** Узкая колонка справа: короткие поля и кнопка на всю ширину */
+  sidebar?: boolean;
   darkLabels?: boolean;
   /** Скрыть поле e-mail и подставить значение по умолчанию (быстрый заказ) */
   hideEmail?: boolean;
@@ -55,6 +57,7 @@ export function ContactForm({
   source = "website",
   service,
   compact = false,
+  sidebar = false,
   idPrefix = "",
   darkLabels = false,
   hideEmail = false,
@@ -163,15 +166,24 @@ export function ContactForm({
     }
   }
 
-  const labelClass = darkLabels
-    ? "mb-1 block text-sm font-medium text-blue-100"
-    : "mb-1 block text-sm font-medium text-foreground";
+  const labelClass = sidebar
+    ? "sr-only"
+    : darkLabels
+      ? "mb-1 block text-sm font-medium text-blue-100"
+      : "mb-1 block text-sm font-medium text-foreground";
+  const fieldClass = sidebar ? "input-field px-3 py-2.5 text-sm" : "input-field";
 
   if (status === "success") {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-2xl bg-green-50 p-8 text-center">
-        <CheckCircle className="h-12 w-12 text-green-600" />
-        <p className="text-lg font-semibold text-green-800">Заявка отправлена!</p>
+      <div
+        className={`flex flex-col items-center gap-3 rounded-2xl bg-green-50 text-center ${
+          sidebar ? "p-4" : "p-8"
+        }`}
+      >
+        <CheckCircle className={`text-green-600 ${sidebar ? "h-8 w-8" : "h-12 w-12"}`} />
+        <p className={`font-semibold text-green-800 ${sidebar ? "text-base" : "text-lg"}`}>
+          Заявка отправлена!
+        </p>
         <p className="text-sm text-green-700">
           Мы свяжемся с вами в ближайшее время.
         </p>
@@ -187,7 +199,11 @@ export function ContactForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="relative space-y-4" noValidate>
+    <form
+      onSubmit={handleSubmit}
+      className={`relative ${sidebar ? "space-y-2" : "space-y-4"}`}
+      noValidate
+    >
       <div
         className="pointer-events-none absolute -left-[9999px] h-0 w-0 overflow-hidden opacity-0"
         aria-hidden
@@ -206,7 +222,11 @@ export function ContactForm({
         <input type="hidden" name="service" value={resolvedService} />
       ) : null}
 
-      <div className={compact ? "space-y-3" : "grid gap-4 sm:grid-cols-2"}>
+      <div
+        className={
+          sidebar ? "space-y-2" : compact ? "space-y-3" : "grid gap-4 sm:grid-cols-2"
+        }
+      >
         <div>
           <label htmlFor={`${idPrefix}name`} className={labelClass}>
             Имя <span className="text-red-500">*</span>
@@ -218,7 +238,7 @@ export function ContactForm({
             minLength={2}
             maxLength={80}
             placeholder="Ваше имя"
-            className={`input-field${nameError ? " border-red-500 ring-1 ring-red-500/30" : ""}`}
+            className={`${fieldClass}${nameError ? " border-red-500 ring-1 ring-red-500/30" : ""}`}
             onChange={() => nameError && setNameError("")}
           />
           {nameError && (
@@ -229,13 +249,18 @@ export function ContactForm({
           <label htmlFor={`${idPrefix}phone`} className={labelClass}>
             Телефон <span className="text-red-500">*</span>
           </label>
-          <PhoneInput key={phoneKey} id={`${idPrefix}phone`} name="phone" />
+          <PhoneInput
+            key={phoneKey}
+            id={`${idPrefix}phone`}
+            name="phone"
+            className={fieldClass}
+          />
         </div>
       </div>
 
       {hideEmail ? (
         <input type="hidden" name="email" value={defaultEmail} />
-      ) : !compact ? (
+      ) : !compact || sidebar ? (
         <div>
           <label htmlFor={`${idPrefix}email`} className={labelClass}>
             E-mail
@@ -244,13 +269,13 @@ export function ContactForm({
             id={`${idPrefix}email`}
             name="email"
             type="email"
-            placeholder="email@example.com"
-            className="input-field"
+            placeholder={sidebar ? "Ваша почта" : "email@example.com"}
+            className={fieldClass}
           />
         </div>
       ) : null}
 
-      {!compact && !service && (
+      {!compact && !sidebar && !service && (
         <div>
           <label htmlFor={`${idPrefix}message`} className={labelClass}>
             {activeResult || activeOutcome
@@ -274,7 +299,11 @@ export function ContactForm({
         </div>
       )}
 
-      <label className="flex items-start gap-2 text-sm text-muted">
+      <label
+        className={`flex items-start gap-2 text-muted ${
+          sidebar ? "text-[11px] leading-snug" : "text-sm"
+        }`}
+      >
         <input
           type="checkbox"
           name="consent"
@@ -294,13 +323,17 @@ export function ContactForm({
       <button
         type="submit"
         disabled={status === "loading"}
-        className="btn-primary w-full px-6 py-3 text-sm disabled:opacity-60 sm:w-auto"
+        className={`btn-primary w-full px-6 text-sm disabled:opacity-60 ${
+          sidebar ? "py-2.5" : "py-3 sm:w-auto"
+        }`}
       >
         {status === "loading" ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" />
             Отправка...
           </>
+        ) : sidebar ? (
+          "Отправить"
         ) : (
           <>
             <Send className="h-4 w-4" />

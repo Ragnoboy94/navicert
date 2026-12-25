@@ -12,7 +12,7 @@ export function PageFaq({
   if (list.length === 0) return null;
 
   return (
-    <section id={id} className="mt-12 scroll-mt-28">
+    <section id={id} className="mt-12 scroll-mt-36 lg:scroll-mt-28">
       <h2 className="text-xl font-bold">Часто задаваемые вопросы</h2>
       <div className="mt-4 flex flex-col gap-2">
         {list.map((item, index) => (

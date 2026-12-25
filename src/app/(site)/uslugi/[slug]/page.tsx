@@ -9,7 +9,8 @@ import { faqJsonLd, PageFaq } from "@/components/PageFaq";
 import { ServicePrice } from "@/components/ServicePrice";
 import { ServiceImageLightbox } from "@/components/uslugi/ServiceImageLightbox";
 import { ServiceLeadCard } from "@/components/uslugi/ServiceLeadCard";
-import { ServiceToc } from "@/components/uslugi/ServiceToc";
+import { ContentSidebar } from "@/components/ContentSidebar";
+import { MobileContentBar } from "@/components/MobileContentBar";
 import { parsePriceRub } from "@/lib/seo";
 
 export function generateStaticParams() {
@@ -132,9 +133,13 @@ export default async function ServicePage({
 
       <div className="surface-white section container-page max-w-4xl">
         {/* items-stretch (default): правая колонка = высота контента, иначе sticky не едет */}
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_240px]">
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="min-w-0">
-            <ServiceToc headings={toc} variant="mobile" />
+            <MobileContentBar
+              headings={toc}
+              source={`service:${slug}`}
+              service={service.title}
+            />
 
             {service.body?.trim() && (
               <ArticleBodyContent text={service.body} />
@@ -143,7 +148,7 @@ export default async function ServicePage({
             {service.features.length > 0 && (
               <section
                 id="chto-vhodit"
-                className={`scroll-mt-28 ${service.body?.trim() ? "mt-12" : ""}`}
+                className={`scroll-mt-36 lg:scroll-mt-28 ${service.body?.trim() ? "mt-12" : ""}`}
               >
                 <h2 className="text-xl font-bold">Что входит в услугу</h2>
                 <ul className="mt-6 space-y-3">
@@ -159,7 +164,7 @@ export default async function ServicePage({
 
             <PageFaq items={serviceFaq} id="faq" />
 
-            <div className="mt-12 scroll-mt-28">
+            <div className="mt-12 scroll-mt-36 lg:scroll-mt-28">
               <ServiceLeadCard
                 id="zakazat"
                 slug={slug}
@@ -171,7 +176,11 @@ export default async function ServicePage({
           </div>
 
           <aside className="relative hidden lg:block">
-            <ServiceToc headings={toc} variant="sidebar" />
+            <ContentSidebar
+              headings={toc}
+              source={`service:${slug}`}
+              service={service.title}
+            />
           </aside>
         </div>
       </div>

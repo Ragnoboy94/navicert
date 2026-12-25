@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { List } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import type { TocHeading } from "@/lib/content-toc";
 
-function TocLinks({
+export function TocLinks({
   headings,
   activeId,
   onNavigate,
@@ -39,18 +38,8 @@ function TocLinks({
   );
 }
 
-/** 1 раздел, 2 раздела, 5 разделов, 21 раздел… */
-function sectionsLabel(count: number): string {
-  const n = Math.abs(count) % 100;
-  const n1 = n % 10;
-  if (n > 10 && n < 20) return `${count} разделов`;
-  if (n1 === 1) return `${count} раздел`;
-  if (n1 >= 2 && n1 <= 4) return `${count} раздела`;
-  return `${count} разделов`;
-}
-
 /** Какой раздел сейчас «текущий»: последний заголовок, ушедший выше линии под шапкой. */
-function resolveActiveHeadingId(ids: string[]): string {
+export function resolveActiveHeadingId(ids: string[]): string {
   const marker = 120;
   let current = ids[0] ?? "";
   for (const id of ids) {
@@ -62,15 +51,8 @@ function resolveActiveHeadingId(ids: string[]): string {
   return current;
 }
 
-export function ContentToc({
-  headings,
-  variant,
-}: {
-  headings: TocHeading[];
-  variant: "mobile" | "sidebar";
-}) {
+export function useActiveHeadingId(headings: TocHeading[]): string {
   const [activeId, setActiveId] = useState(headings[0]?.id ?? "");
-  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     const ids = headings.map((heading) => heading.id);
@@ -97,42 +79,56 @@ export function ContentToc({
     };
   }, [headings]);
 
-  if (headings.length < 2) return null;
+  return activeId;
+}
 
-  if (variant === "mobile") {
-    return (
-      <details
-        open={open}
-        onToggle={(event) => setOpen(event.currentTarget.open)}
-        className="sticky top-[4.5rem] z-30 mb-8 rounded-2xl border border-border bg-white/95 shadow-sm backdrop-blur-md lg:hidden"
-      >
-        <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold text-foreground marker:content-none [&::-webkit-details-marker]:hidden">
-          <List className="h-4 w-4 shrink-0 text-primary" />
-          Содержание
-          <span className="ml-auto text-xs font-normal text-muted">
-            {sectionsLabel(headings.length)}
-          </span>
-        </summary>
-        <div className="max-h-[min(60vh,22rem)] overflow-y-auto border-t border-border px-3 py-3">
-          <TocLinks
-            headings={headings}
-            activeId={activeId}
-            onNavigate={() => setOpen(false)}
-          />
-        </div>
-      </details>
-    );
+/** Прокручивает только список содержания, страницу не трогает. */
+export function scrollActiveTocLink(
+  container: HTMLElement | null,
+  activeId: string
+) {
+  if (!container || !activeId) return;
+  const link = container.querySelector<HTMLElement>(
+    `a[href="#${CSS.escape(activeId)}"]`
+  );
+  if (!link) return;
+  const top = link.offsetTop;
+  const bottom = top + link.offsetHeight;
+  if (top < container.scrollTop) {
+    container.scrollTop = top;
+  } else if (bottom > container.scrollTop + container.clientHeight) {
+    container.scrollTop = bottom - container.clientHeight;
   }
+}
+
+export function ContentToc({
+  headings,
+  variant,
+}: {
+  headings: TocHeading[];
+  variant: "sidebar";
+}) {
+  const activeId = useActiveHeadingId(headings);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    scrollActiveTocLink(listRef.current, activeId);
+  }, [activeId]);
+
+  if (headings.length < 2) return null;
 
   return (
     <nav
       aria-label="Содержание"
-      className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto rounded-2xl border border-border bg-white/95 p-4 shadow-sm backdrop-blur-md"
+      className="flex shrink-0 flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-sm"
+      style={{ maxHeight: "min(34vh, 15rem)" }}
     >
-      <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted">
+      <p className="shrink-0 border-b border-border bg-white px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted">
         Содержание
       </p>
-      <TocLinks headings={headings} activeId={activeId} />
+      <div ref={listRef} className="min-h-0 overflow-y-auto px-3 py-2">
+        <TocLinks headings={headings} activeId={activeId} />
+      </div>
     </nav>
   );
 }

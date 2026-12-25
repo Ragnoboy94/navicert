@@ -260,6 +260,13 @@ p {
   color: var(--primary-dark);
 }
 
+@media (max-width: 1023px) {
+  .prose-content h2,
+  .prose-content h3 {
+    scroll-margin-top: 9.5rem;
+  }
+}
+
 .prose-content p:empty::before {
   content: "\00a0";
 }

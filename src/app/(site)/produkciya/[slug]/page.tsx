@@ -6,7 +6,8 @@ import { buildCategoryToc } from "@/lib/content-toc";
 import { ArticleBodyContent } from "@/components/ArticleBodyContent";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { ContentLeadCard } from "@/components/ContentLeadCard";
-import { ContentToc } from "@/components/ContentToc";
+import { ContentSidebar } from "@/components/ContentSidebar";
+import { MobileContentBar } from "@/components/MobileContentBar";
 import { faqJsonLd, PageFaq } from "@/components/PageFaq";
 
 export function generateStaticParams() {
@@ -106,16 +107,20 @@ export default async function CategoryPage({
         </div>
 
         <div className="surface-white section container-page max-w-4xl">
-          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_240px]">
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
             <div className="min-w-0">
-              <ContentToc headings={toc} variant="mobile" />
+              <MobileContentBar
+                headings={toc}
+                source={`category:${slug}`}
+                service={category.title}
+              />
 
               {hasBody && <ArticleBodyContent text={category.body!} />}
 
               {category.documents.length > 0 && (
                 <section
                   id="dokumenty"
-                  className={`scroll-mt-28 ${hasBody ? "mt-12" : ""}`}
+                  className={`scroll-mt-36 lg:scroll-mt-28 ${hasBody ? "mt-12" : ""}`}
                 >
                   <h2 className="text-xl font-bold">Необходимые документы</h2>
                   <ul className="mt-6 space-y-3">
@@ -134,7 +139,7 @@ export default async function CategoryPage({
 
               <PageFaq items={categoryFaq} id="faq" />
 
-              <div className="mt-12 scroll-mt-28">
+              <div className="mt-12 scroll-mt-36 lg:scroll-mt-28">
                 <ContentLeadCard
                   id="zakazat"
                   source={`category:${slug}`}
@@ -147,7 +152,11 @@ export default async function CategoryPage({
             </div>
 
             <aside className="relative hidden lg:block">
-              <ContentToc headings={toc} variant="sidebar" />
+              <ContentSidebar
+                headings={toc}
+                source={`category:${slug}`}
+                service={category.title}
+              />
             </aside>
           </div>
         </div>

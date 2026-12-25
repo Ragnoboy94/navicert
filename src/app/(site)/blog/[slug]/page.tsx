@@ -12,7 +12,8 @@ import { buildArticleToc } from "@/lib/content-toc";
 import { ArticleBodyContent } from "@/components/ArticleBodyContent";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { ContentLeadCard } from "@/components/ContentLeadCard";
-import { ContentToc } from "@/components/ContentToc";
+import { ContentSidebar } from "@/components/ContentSidebar";
+import { MobileContentBar } from "@/components/MobileContentBar";
 import { faqJsonLd, PageFaq } from "@/components/PageFaq";
 
 export function generateStaticParams() {
@@ -164,15 +165,19 @@ export default async function ArticlePage({
         )}
 
         <div className="surface-white section container-page max-w-4xl">
-          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_240px]">
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
             <div className="min-w-0">
-              <ContentToc headings={toc} variant="mobile" />
+              <MobileContentBar
+                headings={toc}
+                source={`article:${slug}`}
+                service={article.title}
+              />
 
               <ArticleBodyContent text={article.body} />
 
               <PageFaq items={articleFaq} id="faq" />
 
-              <div className="mt-12 scroll-mt-28">
+              <div className="mt-12 scroll-mt-36 lg:scroll-mt-28">
                 <ContentLeadCard
                   id="zakazat"
                   source={`article:${slug}`}
@@ -185,7 +190,11 @@ export default async function ArticlePage({
             </div>
 
             <aside className="relative hidden lg:block">
-              <ContentToc headings={toc} variant="sidebar" />
+              <ContentSidebar
+                headings={toc}
+                source={`article:${slug}`}
+                service={article.title}
+              />
             </aside>
           </div>
         </div>
